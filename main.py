@@ -1,37 +1,52 @@
-import os
-import requests
-from bs4 import BeautifulSoup
-from src.utils.utils import remover_acentos
+import json
 
-html = requests.get('http://localhost:5500/').text
-soup = BeautifulSoup(html, "html.parser")
+from sqlalchemy import false
+from src.cache import *
+from src.scrapper.get_teams import run_pw_to_get_team_infos
+from src.scrapper.get_post import run_pw_to_get_posts_by_teams
 
-# cada grupo (nome + lista de times)
-groups = soup.select(".mosaico__items")
+mock_data_set = [  
+    {
+    "liga": "Europa",
+    "nome": "Newcastle",
+    "href": "https://ge.globo.com/equipe/futebol/futebol-internacional/futebol-ingles/newcastle.html",
+    "slug": "Newcastle",
+    "escudo": "https://s.sde.globo.com/media/organizations/2023/09/04/Newcastle_United.svg"
+  },
+  {
+    "liga": "Europa",
+    "nome": "Nottingham Forest",
+    "href": "https://ge.globo.com/futebol/futebol-internacional/futebol-ingles/times/nottingham-forest/",
+    "slug": "nottingham-forest",
+    "escudo": "https://s.sde.globo.com/media/organizations/2024/02/27/nottingham_forest.svg"
+  }
+]
+def check_keys_cache():
+    ...
+
+
+def process_posts(dados):
+    for item in dados:
+        slug = item.get("slug")
+        href = item.get("link")
+        run_pw_to_get_posts_by_teams(link=href, team_slug=slug)
+
+
+max = 3
+count = 0
 
 def main():
-    os.makedirs("logo", exist_ok=True)
+    while count != max:
+        nome_ficheiro = "data/times.json"
+        try:
+            with open(nome_ficheiro, "r", encoding="utf-8") as f:
+                dados = json.load(f)
+                process_posts(dados)
+            break
 
-    for group in groups:
-        # pega o nome do grupo
-        group_name = remover_acentos(group.select_one("label.mosaico__equipe-nome").get_text(strip=True)).replace(" ", "_")
-        os.makedirs(f"logo/{group_name}", exist_ok=True)
+        except Exception as e:
+            print(e)
+            # run_pw_to_get_team_infos()
+            print(f"Ficheiro '{nome_ficheiro}' repopulado.")
 
-        # pega os times desse grupo
-        teams = group.select(".mosaico__equipes-items img")
-
-        for team in teams:
-            shieldLink = team['data-src']
-            shieldName = remover_acentos(team['alt']).replace(" ", "_").replace("-", "_")
-
-            shieldNameExt = shieldLink.rsplit(".", 1)[1]
-
-            shield = requests.get(shieldLink).content
-            file_name_path = f'logo/{group_name}/{shieldName + "." + shieldNameExt}'
-            # print(file_name_path)
-
-            with open(file_name_path, "wb") as f:
-                f.write(shield)
-
-if __name__ == "__main__":
-    main()
+main()
